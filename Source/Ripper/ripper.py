@@ -81,6 +81,8 @@ def rip_files(games_to_rip: set[Game]):
             except requests.ConnectionError:
                 wait_time *= 2
                 print(f"Ripper is not loaded. Trying reconnect in {wait_time} sec.")
+        else: # if not reached break
+            print(f"If Ripper is failed to load or crashed, try checking logs here: {ripper.parent}")
 
     if ripper_version := get_ripper_version():
         print(f"Using Ripper version: {version_to_str(ripper_version)}")

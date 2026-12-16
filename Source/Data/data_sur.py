@@ -280,7 +280,7 @@ class DataHandler(Objectless):
             cls._concat_data[data_type] = DataFile(COMPOUND_DATA, None, concat_data)
 
     @classmethod
-    def get_dict_by_dlc_type(cls, dlc_type: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile]:
+    def get_dict_by_dlc_type(cls, dlc_type: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile] | None:
         cls.load()
         if dlc_type == COMPOUND_DATA:
             return cls._concat_data
@@ -296,7 +296,7 @@ class DataHandler(Objectless):
         cls.load()
         return sum(len(dfs) for dfs in cls._loaded_data.values())
 
-def get_available_data_by_dlc(dlc: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile]:
+def get_available_data_by_dlc(dlc: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile] | None:
     return DataHandler.get_dict_by_dlc_type(dlc)
 
 def make_meta_file_folder_structure() -> Path:
@@ -307,6 +307,7 @@ def make_meta_file_folder_structure() -> Path:
     folder_meta_data = {
         dlc_type.value.full_name: [dlc.value for dlc in DataHandler.get_dict_by_dlc_type(dlc_type).keys()]
         for dlc_type in DLC.get_all_types_by_game(MetaDataHandler.loaded_game)
+        if DataHandler.get_dict_by_dlc_type(dlc_type) is not None
     }
     save_path.write_text(json.dumps(folder_meta_data, ensure_ascii=False, indent=2))
 
@@ -329,6 +330,11 @@ def dump_all_data(
         save_path.mkdir(parents=True, exist_ok=True)
 
         data_files = DataHandler.get_dict_by_dlc_type(dlc_type)
+
+        if data_files is None:
+            print(f"Skipped data for DLC: {dlc_type}. Data not available for this DLC.")
+            continue
+
         for data_type, data_file in data_files.items():
             func_progress_bar_set_percent(i := i + 1, total_amount, f"{dlc_type.value.full_name} - {data_type.value} {_timeit!r}")
             try:

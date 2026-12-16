@@ -34,8 +34,8 @@ class LangTypeVC(Enum):
 @dataclasses.dataclass
 class LangFileVC:
     lang_type: LangTypeVC
-    guid: str
-    name: str
+    guid: str = "" # post init
+    name: str = "" # post init
     _data: dict[Lang, dict[int, str]] = dataclasses.field(default_factory=dict)
     _key_to_id: dict[str, int] = dataclasses.field(default_factory=dict)
     _paths: dict[Lang, Path] = dataclasses.field(default_factory=dict)

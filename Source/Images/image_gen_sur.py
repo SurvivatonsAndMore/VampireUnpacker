@@ -110,9 +110,7 @@ class EntryToSave:
         if self.add_to_path:
             entry_save_path /= self.add_to_path
 
-        if entry_save_path not in EntryToSave._used_mkdir:
-            entry_save_path.mkdir(parents=True, exist_ok=True)
-            EntryToSave._used_mkdir.add(entry_save_path)
+        entry_save_path.mkdir(parents=True, exist_ok=True)
 
         self._save(entry_save_path, scale)
 

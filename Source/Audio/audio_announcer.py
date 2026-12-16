@@ -1,5 +1,6 @@
 import functools
 import shutil
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -91,8 +92,34 @@ def gen_audio_announcer(
 
     match data_type:
         case DataType.CHARACTER:
+            has_default = defaultdict(lambda: False)
+            first_entries = {}
+
+            for entry in gen.skin_entries:
+                key_id = entry[image_gen_sur.KEY_ID]
+                skin_type = entry.get(image_gen_sur.SKIN_TYPE)
+                has_default[key_id] |= skin_type == image_gen_sur.DEFAULT
+                if key_id not in first_entries:
+                    first_entries[key_id] = entry.copy()
+
+            not_has_default = set(
+                map(lambda kv: kv[0],
+                    filter(lambda kv: kv[1], first_entries.items())
+                    )
+            )
+
+            print("Skins that doesn't have \"DEFAULT\" skin type:", not_has_default)
+
+            add_default = []
+            for key_id in not_has_default:
+                entry = dict(**first_entries[key_id])
+                entry[image_gen_sur.SKIN_TYPE] = image_gen_sur.DEFAULT
+                del entry[image_gen_sur.SAVE_POSTFIX]
+
+            skin_entries = gen.skin_entries + add_default
+
             gen.generation_loop(
-                entries=gen.skin_entries,
+                entries=skin_entries,
                 gen_function=gen_function,
                 display_type=ANNOUNCER,
             )

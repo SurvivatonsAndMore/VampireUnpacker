@@ -405,6 +405,11 @@ class UIBase:
             return
 
         data_dict = data_sur.get_available_data_by_dlc(selected_dlc)
+
+        if data_dict is None:
+            self.show_error("Error", f"No data available for DLC: {selected_dlc}")
+            return
+
         data_types = list(sorted(image_gen_sur.get_supported_gen_types().intersection(data_dict.keys()),
                                  key=lambda x: x.value))
 
