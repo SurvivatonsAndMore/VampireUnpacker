@@ -135,7 +135,7 @@ class UIBase:
     ###
 
     def rip_data(self) -> None:
-        if not Config[CfgKey.RIPPER]:
+        if Config[CfgKey.RIPPER] == Path():
             self.show_error("Ripper Error", "Not found path to AssetRipper")
             return
 
@@ -148,6 +148,18 @@ class UIBase:
                 f"required [{version_to_str(RIPPER_VERSION_MINIMAL)}].\n"
                 "Unpacker may not work as expected with that data!"
             )
+
+        ripper_port = self.ask_integer(
+            "Enter port for Asset Ripper",
+            "Enter port for Asset Ripper if it doesn't start.\nOtherwise leave default.",
+            initialvalue=ripper.DEFAULT_RIPPER_PORT,
+            minvalue=1024,
+            maxvalue=65535,
+            parent=self
+        )
+
+        if not ripper_port:
+            return
 
         games_list = []
         for g in Game.get_all_types():
@@ -167,7 +179,7 @@ class UIBase:
         print(f"Started ripping files: {games_set}")
 
         try:
-            ripper.rip_files(games_set)
+            ripper.rip_files(games_set, ripper_port)
             print("Finished ripping files")
             MetaDataHandler.unload()
         except BasePopup as p:

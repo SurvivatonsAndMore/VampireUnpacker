@@ -1,22 +1,21 @@
-import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import requests
 
-from Source.Utility.versions import get_ripper_version, version_to_str
 from Source.Config.config import CfgKey, Config, Game
 from Source.Utility.constants import RIPPER_FOLDER, to_source_path
-from Source.Utility.timer import Timeit
 from Source.Utility.popups import ErrorPopup
+from Source.Utility.timer import Timeit
+from Source.Utility.versions import get_ripper_version, version_to_str
 
-ripper_port = 56636
-ripper_url = f"http://127.0.0.1:{ripper_port}/"
+DEFAULT_RIPPER_PORT = 37190
 
 
-def rip_files(games_to_rip: set[Game]):
+def rip_files(games_to_rip: set[Game], ripper_port: int = DEFAULT_RIPPER_PORT):
     ripper_path: Path = Config[CfgKey.RIPPER]
     settings_name = "AssetRipper.Settings.json"
 
@@ -49,6 +48,9 @@ def rip_files(games_to_rip: set[Game]):
         print(_s, file=sys.stderr)
         raise ErrorPopup("Ripper Error", _s)
 
+    print("Starting AssetRipper.")
+    ripper_url = f"http://127.0.0.1:{ripper_port}/"
+
     is_working = True
     try:
         requests.get(ripper_url)
@@ -70,10 +72,13 @@ def rip_files(games_to_rip: set[Game]):
                 with open(ripper_settings, "w") as settings_to:
                     settings_to.write(settings_from.read())
 
-        os.startfile(ripper, "open", f"--port {ripper_port} --headless")
+        ripper_process = subprocess.Popen(
+            [ripper, "--port", str(ripper_port), "--headless"],
+            creationflags=subprocess.CREATE_NEW_CONSOLE,
+        )
 
         wait_time = 1
-        while wait_time < 10:
+        while wait_time < 7:
             time.sleep(wait_time)
             try:
                 requests.get(ripper_url)
@@ -81,8 +86,12 @@ def rip_files(games_to_rip: set[Game]):
             except requests.ConnectionError:
                 wait_time *= 2
                 print(f"Ripper is not loaded. Trying reconnect in {wait_time} sec.")
-        else: # if not reached break
-            print(f"If Ripper is failed to load or crashed, try checking logs here: {ripper.parent}")
+        else:  # if not reached break
+            _s = f"If Ripper is failed to load or crashed, try checking logs here: {ripper.parent}"
+            print(_s, file=sys.stderr)
+            raise ErrorPopup("Ripper Error", _s)
+
+    print(f"AssetRipper started at {ripper_url}.")
 
     if ripper_version := get_ripper_version():
         print(f"Using Ripper version: {version_to_str(ripper_version)}")
