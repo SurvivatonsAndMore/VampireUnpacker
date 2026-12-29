@@ -1,20 +1,21 @@
 import itertools
-from os import PathLike
 from pathlib import Path
 from typing import Iterable
 
 from Source.Config.config import Config, DLC, CfgKey, Game
 from Source.Data import game_version, data_vc, data_sur
 from Source.Data.meta_data import MetaDataHandler, to_current_game_path
-from Source.Images import image_gen_sur, image_gen_types, image_functions
-from Source.Images.image_gen_general import generate_images_by_meta, generate_animation_by_meta
 from Source.Images.image_gen_types import GenType
-from Source.Ripper import ripper
 from Source.Translations import language_vc, language_sur
-from Source.Utility.versions import get_ripper_version, version_to_str, RIPPER_VERSION_MINIMAL
-from Source.Utility.constants import to_source_path, IMAGES_FOLDER, GENERATED, COMPOUND_DATA_TYPE, COMPOUND_DATA, \
+from Source.Utility.constants import to_source_path, IMAGES_FOLDER, GENERATED, COMPOUND_DATA, \
     DEFAULT_ANIMATION_FRAME_RATE, PREFAB_INSTANCE, GAME_OBJECT, TILEMAPS
 from Source.Utility.popups import ErrorPopup, BasePopup, InfoPopup, WarningPopup
+from Source.Utility.versions import get_ripper_version, version_to_str, RIPPER_VERSION_MINIMAL
+
+lazy from Source.Images import image_gen_sur, image_gen_types, image_functions
+lazy from Source.Images import tilemap_gen
+lazy from Source.Images.image_gen_general import generate_images_by_meta, generate_animation_by_meta
+lazy from Source.Ripper import ripper
 
 
 class UIBase:
@@ -30,12 +31,12 @@ class UIBase:
     ### regular gui
 
     @staticmethod
-    def ask_open_file_name(title: str = "Select file", initialdir: str | PathLike[str] | None = None,
+    def ask_open_file_name(title: str = "Select file", initialdir: Path | None = None,
                            filetypes: Iterable[tuple[str, str | list[str]]] | None = None) -> Path | None:
         raise NotImplementedError()
 
     @staticmethod
-    def ask_open_file_names(title: str = "Select file", initialdir: str | PathLike[str] | None = None,
+    def ask_open_file_names(title: str = "Select file", initialdir: Path | None = None,
                             filetypes: Iterable[tuple[str, str | list[str]]] | None = None) -> list[Path] | None:
         raise NotImplementedError()
 
@@ -109,7 +110,7 @@ class UIBase:
         path = Config.get_assets_dir(game)
         return path if path.exists() else Path()
 
-    def dlc_selector(self, game: Game, allow_compound: bool = False) -> DLC | COMPOUND_DATA_TYPE | None:
+    def dlc_selector(self, game: Game, allow_compound: bool = False) -> DLC | COMPOUND_DATA | None:
         all_dlcs = DLC.get_all_types_by_game(game, is_game_sorting=True)
         if allow_compound:
             all_dlcs.append(COMPOUND_DATA)
@@ -307,7 +308,6 @@ class UIBase:
 
         print(f"Selected for generating tilemap: {tilemap_paths!r}")
 
-        from Source.Images import tilemap_gen
         save_folder = None
 
         is_full_auto = False

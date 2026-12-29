@@ -1,23 +1,18 @@
 import json
 import sys
-from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from Source.Config.config import DLC
 from Source.Data.meta_data import MetaDataHandler, to_current_game_path
-from Source.Utility.constants import DATA_MANAGER_SETTINGS, BUNDLE_MANIFEST_DATA, COMPOUND_DATA, COMPOUND_DATA_TYPE, \
+from Source.Utility.constants import DATA_MANAGER_SETTINGS, BUNDLE_MANIFEST_DATA, COMPOUND_DATA, \
     DATA_FOLDER, PROGRESS_BAR_FUNC_TYPE, PROGRESS_BAR_FUNC_DEFAULT, GENERATED
 from Source.Utility.popups import WarningPopup
 from Source.Utility.special_classes import Objectless
 from Source.Utility.timer import Timeit
 from Source.Utility.unity_parser import UnityDoc
 from Source.Utility.utility import to_pascalcase, clean_all_json, clean_commas_json, fix_unquoted_property_json
-
-
-def open_f(path):
-    return open(path, "r", errors='ignore', encoding="UTF-8-SIG")
 
 
 class DataType(StrEnum):
@@ -45,7 +40,6 @@ class DataType(StrEnum):
     # WHRS
     SILOS = "Silos"
     PAINT = "Paint"
-
 
     NONE = "__None"
 
@@ -108,61 +102,75 @@ class DataType(StrEnum):
         return DataType.NONE
 
 
-@dataclass
 class DataFile:
-    guid: str
-    __data_type: DataType | COMPOUND_DATA_TYPE
-    __path: Path
-    __to_concat: dict[DLC, "DataFile"] | None = None
+    data_type: DataType | COMPOUND_DATA
+
+    init_func: Callable[[], tuple[str, dict[str, Any]]]  # return tuple[raw_text, data]
+
     __data: dict[str, Any] | None = None
     __raw_text: str | None = None
 
     def __repr__(self):
-        return f"<{self.__class__.__name__}: {self.__data_type}, {self.guid}>"
+        return f"<{self.__class__.__name__}: {self.data_type}>"
 
-    def __init__(self, data_type: DataType | COMPOUND_DATA_TYPE, guid: str | None,
-                 data_to_concat: dict[DLC, "DataFile"] = None):
-        self.__data_type = data_type
-        self.guid = guid
-        self.__to_concat = data_to_concat
+    def __init__(self, *, data_type: DataType | COMPOUND_DATA, init_func: Callable[[], tuple[str, dict[str, Any]]]):
+        self.data_type = data_type
+        self.init_func = init_func
+
+    @staticmethod
+    def from_guid(
+            data_type: DataType,
+            guid: str
+    ) -> DataFile:
+        def __data_by_guid() -> tuple[str, dict[str, Any]]:
+            path = MetaDataHandler.get_path_by_guid_no_meta(guid)
+            assert path is not None
+
+            raw_text = path.read_text(encoding="UTF-8-SIG", errors='ignore')
+
+            data = json.loads(clean_all_json(raw_text))
+
+            return raw_text, data
+
+        return DataFile(data_type=data_type, init_func=__data_by_guid)
+
+    @staticmethod
+    def from_concat(
+            data_to_concat: dict[DLC, DataFile]
+    ) -> DataFile:
+        def __data_by_concat() -> tuple[str, dict[str, Any]]:
+            data = _concatenate(data_to_concat)
+            raw_text = json.dumps(data, ensure_ascii=False, indent=2)
+
+            return raw_text, data
+
+        return DataFile(data_type=COMPOUND_DATA, init_func=__data_by_concat)
 
     def __load(self):
         if self.__data:
             return
 
-        if not self.__to_concat:
-            self.__path = MetaDataHandler.get_path_by_guid_no_meta(self.guid)
-
-            with open_f(self.__path) as f:
-                self.__raw_text = f.read()
-
-            self.__data = json.loads(clean_all_json(self.__raw_text))
-        else:
-            self.__data = _concatenate(self.__to_concat)
-            self.__raw_text = json.dumps(self.__data, ensure_ascii=False, indent=2)
+        self.__raw_text, self.__data = self.init_func()
 
     def data(self) -> dict[str, Any]:
         self.__load()
+        assert self.__data is not None
         return self.__data
 
     def raw_text(self) -> str:
         self.__load()
+        assert self.__raw_text is not None
         return self.__raw_text
 
     def raw_text_cleaned_commas_fix_unquoted(self) -> str:
-        self.__load()
-        return fix_unquoted_property_json(clean_commas_json(self.__raw_text))
+        return fix_unquoted_property_json(clean_commas_json(self.raw_text()))
 
     def raw_text_strict(self) -> str:
-        self.__load()
-        return clean_all_json(self.__raw_text)
-
-    def data_type(self) -> DataType:
-        return self.__data_type
+        return clean_all_json(self.raw_text())
 
 
 def _concatenate(data_to_concat: dict[DLC, DataFile]):
-    out_data = {}
+    out_data: dict[str, Any] = {}
     index_start = 0
     for dlc_type in DLC.get_all_types():
         index_cur = 0
@@ -173,7 +181,7 @@ def _concatenate(data_to_concat: dict[DLC, DataFile]):
 
         data = data_file.data()
 
-        if data_file.data_type() not in [DataType.ADVENTURE_STAGE_SET]:
+        if data_file.data_type not in [DataType.ADVENTURE_STAGE_SET]:
 
             # add contentGroup aka dlc
             cg = dlc_type.value.code_name
@@ -243,7 +251,8 @@ class DataHandler(Objectless):
         ## VS: "DataManagerSettings", Other: "BundleManifestData - [code_name (id) in PascalCase]"
         loaded_data = {}
 
-        data_manager_settings = list(MetaDataHandler.filter_paths(lambda name_path: DATA_MANAGER_SETTINGS.lower() in name_path[0]))
+        data_manager_settings = list(
+            MetaDataHandler.filter_paths(lambda name_path: DATA_MANAGER_SETTINGS.lower() in name_path[0]))
 
         if data_manager_settings:
             doc = UnityDoc.yaml_parse_file(data_manager_settings[0][1].with_suffix(""))
@@ -269,18 +278,20 @@ class DataHandler(Objectless):
                               "This message most likely means that new DataType was added", file=sys.stderr)
                         continue
 
-                    current_dlc[data_type] = DataFile(data_type, file["guid"])
+                    current_dlc[data_type] = DataFile.from_guid(data_type, file["guid"])
 
             cls._loaded_data[dlc_type] = current_dlc
 
         for data_type in DataType.get_all_types():
-            concat_data: dict[DLC, DataFile] = {}
-            for dlc_type in all_dlc_types:
-                concat_data[dlc_type] = cls._loaded_data.get(dlc_type, {}).get(data_type)
-            cls._concat_data[data_type] = DataFile(COMPOUND_DATA, None, concat_data)
+            concat_data: dict[DLC, DataFile] = {
+                dlc_type: _data
+                for dlc_type in all_dlc_types
+                if (_data := cls._loaded_data.get(dlc_type, {}).get(data_type)) is not None
+            }
+            cls._concat_data[data_type] = DataFile.from_concat(concat_data)
 
     @classmethod
-    def get_dict_by_dlc_type(cls, dlc_type: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile] | None:
+    def get_dict_by_dlc_type(cls, dlc_type: DLC | COMPOUND_DATA) -> dict[DataType, DataFile] | None:
         cls.load()
         if dlc_type == COMPOUND_DATA:
             return cls._concat_data
@@ -288,7 +299,7 @@ class DataHandler(Objectless):
             return cls._loaded_data.get(dlc_type)
 
     @classmethod
-    def get_data(cls, dlc_type: DLC | COMPOUND_DATA_TYPE, data_type: DataType | None) -> DataFile:
+    def get_data(cls, dlc_type: DLC | COMPOUND_DATA, data_type: DataType) -> DataFile | None:
         return (cls.get_dict_by_dlc_type(dlc_type) or {}).get(data_type)
 
     @classmethod
@@ -296,8 +307,10 @@ class DataHandler(Objectless):
         cls.load()
         return sum(len(dfs) for dfs in cls._loaded_data.values())
 
-def get_available_data_by_dlc(dlc: DLC | COMPOUND_DATA_TYPE) -> dict[DataType, DataFile] | None:
+
+def get_available_data_by_dlc(dlc: DLC | COMPOUND_DATA) -> dict[DataType, DataFile] | None:
     return DataHandler.get_dict_by_dlc_type(dlc)
+
 
 def make_meta_file_folder_structure() -> Path:
     save_path = to_current_game_path(DATA_FOLDER)
@@ -313,10 +326,10 @@ def make_meta_file_folder_structure() -> Path:
 
     return save_path
 
+
 def dump_all_data(
         func_progress_bar_set_percent: PROGRESS_BAR_FUNC_TYPE = PROGRESS_BAR_FUNC_DEFAULT
 ) -> tuple[Path, WarningPopup | None]:
-
     _timeit = Timeit()
 
     data_path = to_current_game_path(DATA_FOLDER)
@@ -336,7 +349,8 @@ def dump_all_data(
             continue
 
         for data_type, data_file in data_files.items():
-            func_progress_bar_set_percent(i := i + 1, total_amount, f"{dlc_type.value.full_name} - {data_type.value} {_timeit!r}")
+            func_progress_bar_set_percent(i := i + 1, total_amount,
+                                          f"{dlc_type.value.full_name} - {data_type.value} {_timeit!r}")
             try:
                 with open((save_path / data_type.value).with_suffix(".json"), mode="w", encoding="UTF-8") as f:
                     f.write(data_file.raw_text_cleaned_commas_fix_unquoted())
@@ -350,13 +364,12 @@ def dump_all_data(
             f"Skipped generation of {len(errors)} data files:\n{'\n'.join(errors)}",
         )
 
-
     return data_path, warning_popup
+
 
 def dump_merged_data(
         func_progress_bar_set_percent: PROGRESS_BAR_FUNC_TYPE = PROGRESS_BAR_FUNC_DEFAULT
 ) -> tuple[Path, WarningPopup | None]:
-
     _timeit = Timeit()
 
     save_path = to_current_game_path(DATA_FOLDER) / GENERATED
@@ -386,11 +399,12 @@ def dump_merged_data(
 
     return save_path, warning_popup
 
+
 if __name__ == "__main__":
     DataHandler.load()
 
 
-def __get_all_fields(dlc_type: DLC | None, data_type: DataType):
+def __get_all_fields(dlc_type: DLC | COMPOUND_DATA, data_type: DataType):
     data = DataHandler.get_data(dlc_type, data_type).data()
     entry = None
     for k, v in data.items():

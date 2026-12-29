@@ -18,7 +18,7 @@ from Source.Data.data_sur import DataType
 from Source.Data.meta_data import MetaDataHandler, to_current_game_path
 from Source.Translations.language_sur import LangTypeSur
 from Source.Translations.language_utils import Lang
-from Source.Utility.constants import GENERATED, COMPOUND_DATA, AUDIO_FOLDER, COMPOUND_DATA_TYPE, PROGRESS_BAR_FUNC_TYPE, \
+from Source.Utility.constants import GENERATED, AUDIO_FOLDER, COMPOUND_DATA, PROGRESS_BAR_FUNC_TYPE, \
     PROGRESS_BAR_FUNC_DEFAULT
 from Source.Utility.multirun import map_multiprocess, starmap_multiprocess, \
     starmap_multithread, map_multithread
@@ -212,10 +212,10 @@ def shutil_copy(src: Path, dst: Path):
 
 
 def gen_music_tracks(
-        music_dlc: DLC | COMPOUND_DATA_TYPE,
+        music_dlc: DLC | COMPOUND_DATA,
         save_name_types: set[AudioSaveType],
         func_progress_bar_set_percent: PROGRESS_BAR_FUNC_TYPE = PROGRESS_BAR_FUNC_DEFAULT
-) -> tuple[str, None] | tuple[None, str]:
+) -> tuple[Path, None] | tuple[None, str]:
     save_name_types.add(AudioSaveType.CODE_NAME)
 
     f_path = to_current_game_path(AUDIO_FOLDER)
@@ -237,10 +237,12 @@ def gen_music_tracks(
 
         for data_key, items in data_files.items():
             lang_type = items[0]
-            en_lang = language_vs.LangHandler.get_lang_file(lang_type).get_lang(Lang.EN)
-            dat = data_module.DataHandler.get_data(COMPOUND_DATA, items[3])
-            if dat:
-                dat = dat.data()
+            _lang_file = language_vs.LangHandler.get_lang_file(lang_type)
+            assert _lang_file is not None
+            en_lang = _lang_file.get_lang(Lang.EN)
+            data_type = items[3]
+            if data_type is not None:
+                dat = data_module.DataHandler.get_data(COMPOUND_DATA, data_type).data()
                 for data_entry_id, vv in dat.items():
                     for bgm_key in bgm_keys:
                         if bgm := vv[0].get(bgm_key):

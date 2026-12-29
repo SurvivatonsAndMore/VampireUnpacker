@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Any
 
 from Source.Data.meta_data import MetaDataHandler, to_current_game_path
-from Source.Utility.constants import I2_LANGUAGES, COMPOUND_DATA_TYPE, COMPOUND_DATA, PROGRESS_BAR_FUNC_TYPE, \
+from Source.Translations.language_utils import Lang
+from Source.Utility.constants import I2_LANGUAGES, COMPOUND_DATA, PROGRESS_BAR_FUNC_TYPE, \
     PROGRESS_BAR_FUNC_DEFAULT, TRANSLATIONS_FOLDER, GENERATED, SPLIT
 from Source.Utility.special_classes import Objectless
 from Source.Utility.timer import Timeit
-from Source.Translations.language_utils import Lang
 from Source.Utility.unity_parser import UnityDoc
 
 VALUE = "_value"
@@ -80,13 +80,13 @@ def get_lang_value(data: dict, *keys) -> Any | None:
 
 
 class LangFile:
-    __lang_type: LangTypeSur | COMPOUND_DATA_TYPE
+    __lang_type: LangTypeSur | COMPOUND_DATA
     __data: dict[str, Any] | None = None
     __lang_data: dict[Lang, dict[str, Any]] | None = None
     __raw_text: str | None = None
     __json_text: str | None = None
 
-    def __init__(self, lang_type: LangTypeSur | COMPOUND_DATA_TYPE, data: dict[str, Any] | None = None,
+    def __init__(self, lang_type: LangTypeSur | COMPOUND_DATA, data: dict[str, Any] | None = None,
                  raw_text: str | None = None):
         self.__lang_type = lang_type
         if data:
@@ -109,19 +109,23 @@ class LangFile:
 
     def data(self) -> dict[str, Any]:
         self.__load()
+        assert self.__data is not None
         return self.__data
 
     def raw_text(self) -> str:
         self.__load()
+        assert self.__raw_text is not None
         return self.__raw_text
 
     def json_text(self) -> str:
         self.__load()
+        assert self.__json_text is not None
         return self.__json_text
 
     def lang_data(self) -> dict[Lang, dict[str, Any]]:
         assert self.__lang_type != COMPOUND_DATA
         self.__load_inverse()
+        assert self.__lang_data is not None
         return self.__lang_data
 
     def get_lang(self, lang: Lang) -> dict[str, Any]:
@@ -196,6 +200,7 @@ class LangHandler(Objectless):
     @classmethod
     def get_i2language(cls) -> LangFile:
         cls.__load_i2languages()
+        assert cls._full_file is not None
         return cls._full_file
 
     @classmethod
@@ -237,7 +242,7 @@ def gen_changed_list_to_dict(lang_file: LangFile) -> dict[str, Any]:
     return out_data
 
 
-def gen_inverse_dict(lang_type: LangTypeSur, selected_langs: set[int] = None) -> dict[Lang, Any]:
+def gen_inverse_dict(lang_type: LangTypeSur, selected_langs: set[int] | None = None) -> dict[Lang, Any]:
     timeit = Timeit()
     print(f"Generating inverse lang for {lang_type}")
 
@@ -380,7 +385,7 @@ def make_meta_file_split_folder_structure() -> Path:
     loaded_lang_types = LangHandler.get_lang_types()
 
     save_path = to_current_game_path(TRANSLATIONS_FOLDER) / GENERATED / "Metadata.json"
-    folder_metadata = [lang_type.value for lang_type in LangTypeSur.get_all_types() if lang_type in loaded_lang_types]
+    folder_metadata = [str(lang_type.value) for lang_type in LangTypeSur.get_all_types() if lang_type in loaded_lang_types]
     save_path.write_text(json.dumps(sorted(folder_metadata), ensure_ascii=False, indent=2))
     return save_path
 

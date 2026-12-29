@@ -6,14 +6,14 @@ from tkinter import simpledialog, messagebox, filedialog, ttk
 from typing import Iterable, Callable
 
 from Source.Config.config import Game, Config
-from Source.Data import data_sur
+from Source.Data.data_sur import DataType
 from Source.Data.meta_data import MetaDataHandler
 from Source.Images.image_gen_types import GenType
 from Source.UI.boxes_tkinter import CheckBoxes, ButtonsBox, GeneratorDialog
 from Source.UI.ui import UIBase
 from Source.Utility.constants import IS_DEBUG, ROOT_FOLDER
 from Source.Utility.logger import Logger
-from Source.Utility.versions import version_to_str, UNPACKER_VERSION, get_ripper_version
+from Source.Utility.versions import version_to_str, UNPACKER_VERSION
 
 _registered_layouts: dict[Game, Callable] = {}
 
@@ -417,13 +417,13 @@ class UITkinter(tk.Tk, UIBase):
     ###
 
     @staticmethod
-    def ask_open_file_name(title: str = "Select file", initialdir: str | os.PathLike[str] | None = None,
+    def ask_open_file_name(title: str = "Select file", initialdir: Path | None = None,
                            filetypes: Iterable[tuple[str, str | list[str]]] | None = None) -> Path | None:
         _path = filedialog.askopenfilename(initialdir=initialdir, title=title, filetypes=filetypes)
         return Path(_path) if _path else None
 
     @staticmethod
-    def ask_open_file_names(title: str = "Select file", initialdir: str | os.PathLike[str] | None = None,
+    def ask_open_file_names(title: str = "Select file", initialdir: Path | None = None,
                             filetypes: Iterable[tuple[str, str | list[str]]] | None = None) -> list[Path] | None:
         _paths = filedialog.askopenfilenames(initialdir=initialdir, title=title, filetypes=filetypes)
         return [Path(p) for p in _paths] if _paths else None
@@ -477,7 +477,7 @@ class UITkinter(tk.Tk, UIBase):
         return ButtonsBox.execute(list_to_texts, title=title, label=label, parent=self, width=width)
 
     def generator_dialog(self,
-                         data_type: data_sur.DataType,
+                         data_type: DataType,
                          available_gens: list[GenType],
                          defaults: dict[GenType, int | float | bool],
                          parent=None) -> dict[GenType, int | float | bool] | None:

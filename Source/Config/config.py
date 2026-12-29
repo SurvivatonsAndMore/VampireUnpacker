@@ -131,7 +131,7 @@ class DLC(Enum):
     AC = DLCType(7, 8, Game.VS, "LEMON", "Ante Chamber")
     BM = DLCType(8, 2, Game.VS, "BLOODMOON", "Legacy of the Bloodmoon")
     FU = DLCType(9, 9, Game.VS, "FINAL_UPDATE", "Final Update (1.18)") # upcoming
-    IS = DLCType(10, 10, Game.VS, "COULD_BE_IS_I_DONT_REALLY_KNOW_WHATEVER_SMILEY_FACE", "Poncle 4 (1.20)") # upcoming
+    IS = DLCType(10, 10, Game.VS, "COULD_BE_'IS'_I_DONT_REALLY_KNOW_WHATEVER_SMILEY_FACE", "Poncle 4 (1.20)") # upcoming
 
     VC = DLCType(100, 0, Game.VC, "CRAWLERS", "Vampire Crawlers")
 

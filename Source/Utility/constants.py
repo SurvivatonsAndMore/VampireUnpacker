@@ -47,22 +47,7 @@ VERSION_DATA: Final[str] = "VersionData"
 
 I2_LANGUAGES: Final[str] = "I2Languages"
 
-
-class _CompoundDataMeta(type(Objectless)):
-    value = "Compound Data"
-
-    def __str__(cls) -> str:  return f"{cls.value} (all DLC)"
-
-
-class COMPOUND_DATA(Objectless, metaclass=_CompoundDataMeta):
-    """
-    Special constant class for representing aggregated data from every DLC.
-    Uses type 'COMPOUND_DATA_TYPE'.
-    Cannot be instantiated directly. Should be used as 'COMPOUND_DATA'
-    """
-
-
-COMPOUND_DATA_TYPE = type[COMPOUND_DATA]
+COMPOUND_DATA = sentinel("COMPOUND_DATA", repr="Compound Data (all DLC)")
 
 PROGRESS_BAR_FUNC_TYPE = Callable[[int | float, int | float], None] | Callable[[int | float, int | float, str], None]
 PROGRESS_BAR_FUNC_DEFAULT: Final[PROGRESS_BAR_FUNC_TYPE] = lambda c, t, *s: None

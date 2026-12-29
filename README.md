@@ -1,6 +1,6 @@
 * [Game Files](https://github.com/orgs/SurvivatonsAndMore/repositories)
 
-# Vampire Unpacker (v1.1.2) - Data manager and Image generator
+# Vampire Unpacker (v1.2.0) - Data manager and Image generator
 
 Program can unpack images, get language strings and split them to different files and languages, unpack images based on
 data files and make them with unified names, making (almost correct) animations of characters and enemies.
@@ -67,7 +67,7 @@ Unpacker does not contain game files. To get game files use [AssetRipper](https:
 
 ### Running from source
 
-Use [Python 3.12](https://www.python.org/downloads/) with _**tkinter**_ and install dependencies
+Use [Python 3.15](https://www.python.org/downloads/) with _**tkinter**_ and install dependencies
 `pip install -r requirements.txt` (Can be done in global or venv. [run.bat](run.bat) has parameter of venv name when
 using in terminal. Default name ".venv". If venv not found it starts in global.)
 

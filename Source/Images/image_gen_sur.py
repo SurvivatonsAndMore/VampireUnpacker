@@ -22,7 +22,7 @@ from Source.Images.image_gen_types import GenType
 from Source.Translations import language_sur
 from Source.Translations.language_sur import LangHandler, LangTypeSur
 from Source.Translations.language_utils import Lang
-from Source.Utility.constants import to_source_path, IMAGES_FOLDER, COMPOUND_DATA_TYPE, GENERATED, \
+from Source.Utility.constants import to_source_path, IMAGES_FOLDER, GENERATED, \
     PROGRESS_BAR_FUNC_TYPE, COMPOUND_DATA, PROGRESS_BAR_FUNC_DEFAULT, DEFAULT_ANIMATION_FRAME_RATE
 from Source.Utility.sprite_data import SpriteData, AnimationData
 from Source.Utility.timer import Timeit
@@ -247,10 +247,15 @@ class BaseImageGenerator:
             GenType.TEXT_STROKE_WIDTH: cls.default_text_stroke_width,
         }
 
-    def __init__(self, dlc_type: DLC | COMPOUND_DATA_TYPE | None, requested_gens: dict[GenType, int | float | bool],
-                 progress: PROGRESS_BAR_FUNC_TYPE | None = None):
+    def __init__(
+            self,
+            dlc_type: DLC | COMPOUND_DATA,
+            requested_gens: dict[GenType, int | float | bool],
+            progress: PROGRESS_BAR_FUNC_TYPE | None = None,
+            _is_initialized: bool = True,
+    ):
         self.dlc_type = dlc_type
-        if dlc_type is None:
+        if not _is_initialized:
             self._is_initialized = False
             return
 
@@ -846,11 +851,11 @@ class CharacterImageGenerator(ListBaseImageGenerator):
     default_frame_name = "CharacterSelectFrame.png"
     default_text_stroke_width = 0.7
 
-    _weapon_image_gen: WeaponImageGenerator = WeaponImageGenerator(None, {})
+    _weapon_image_gen: WeaponImageGenerator = WeaponImageGenerator(COMPOUND_DATA, {}, _is_initialized=False)
 
     def __init__(
             self,
-            dlc_type: DLC | COMPOUND_DATA_TYPE,
+            dlc_type: DLC | COMPOUND_DATA,
             requested_gens: dict[GenType, int | bool],
             progress: PROGRESS_BAR_FUNC_TYPE | None = None
     ):
@@ -1377,9 +1382,9 @@ class AdventureStageImageGenerator(StageImageGenerator):
     def _set_entries(self):
         assert self.dlc_type is not None
 
-        self.stage_set: DataFile | None = DataHandler.get_data(self.dlc_type, DataType.ADVENTURE_STAGE_SET)
-
-        assert self.stage_set is not None
+        stage_set = DataHandler.get_data(self.dlc_type, DataType.ADVENTURE_STAGE_SET)
+        assert stage_set is not None
+        self.stage_set: DataFile = stage_set
 
         self.stage_to_stage_set = {
             stage: stage_set
